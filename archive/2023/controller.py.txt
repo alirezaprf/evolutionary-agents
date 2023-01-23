@@ -1,0 +1,46 @@
+    def normal_xy(self, x, y):
+        return x / self.max_x, y / self.max_y
+
+    def think(self, mode, box_lists, agent_position: list, velocity):
+
+        # TODO
+        # mode example: 'helicopter'
+        # box_lists: an array of `BoxList` objects
+        # agent_position example: [600, 250]
+        # velocity example: 7
+        # print(box_lists, agent_position, velocity)
+
+        if len(box_lists) == 0:
+            return -1
+        X_input = []
+
+        # if len(box_lists) == 3:
+            # box_lists = box_lists * 2
+            # print(box_lists)
+            # exit(0)
+
+        for b in box_lists[:1]:
+            b: BoxList
+            x = b.x
+            y = b.gap_mid
+            x -= agent_position[0]
+            y -= agent_position[1]
+            x, y = self.normal_xy(x, y)
+
+            X_input.append(x)
+            X_input.append(y)
+
+        X_input += [*self.normal_xy(*agent_position)]
+        velocity /= 10
+        X_input.append(velocity)
+
+        # print(velocity)
+        # print(X_input)
+        out = self.nn.forward(X_input)
+        # print(out)
+        out = 1 if out >= 0.5 else -1
+        # out = -1
+
+        direction = out
+        return direction
+
