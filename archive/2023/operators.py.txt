@@ -1,0 +1,42 @@
+    def mutate(self, child: Player):
+        # child: an object of class `Player`
+        if (np.random.rand() <= CONFIG["mut"]) :
+            # print("MUTATION")
+            i = random.randint(0, len(child.nn.layers)-1)
+            layer: Layer = child.nn.layers[i]
+            sh = layer.weights.shape
+            x = np.random.randint(sh[0])
+            y = np.random.randint(sh[1])
+            layer.weights += (np.random.normal(-0.8 , 0.8 ,sh)) / 10
+            layer.bias += (np.random.rand() - 0.5) / 10
+            # print("Mutated " , x ,y)
+            child.nn.layers[i] = layer
+
+        return child
+
+    def cross_over(self, p1: Player, p2: Player):
+
+        c1 = Player(self.mode)
+        c2 = Player(self.mode)
+        l_index = -1
+        for l1, l2 in zip(p1.nn.layers, p2.nn.layers):
+            l_index += 1
+            l1: Layer
+            shape = l1.weights.shape
+
+            f1 = l1.weights.flatten()
+            f2 = l2.weights.flatten()
+
+            mask = np.random.rand(len(f1)).round()
+            for i, v in enumerate(mask):
+                if v:
+                    f1[i], f2[i] = f2[i], f1[i]
+
+            c1.nn.layers[l_index].weights = f1.reshape(shape)
+            c2.nn.layers[l_index].weights = f2.reshape(shape)
+
+            if np.random.rand() <= 0.5:
+                c1.nn.layers[l_index].bias, c2.nn.layers[l_index].bias = c2.nn.layers[l_index].bias, c1.nn.layers[l_index].bias
+
+        return c1, c2
+
