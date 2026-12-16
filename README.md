@@ -1,8 +1,8 @@
-![Evolutionary Agents](docs/images/cover.png)
-
 # Evolutionary Agents
 
-Can a neural network with just **20 parameters** fly through twelve gates? In the first generation, every agent misses the first opening. By generation 12, one has crossed the entire course.
+Original coursework · [22–23 January 2023](archive/2023/) (code) and [25 January 2023](archive/2023/helicopter.txt) (training log)
+
+In the default run, a **20-parameter neural network** clears all twelve gates by generation 12. Every agent misses the first opening in generation 1.
 
 This is a small neuroevolution experiment based on a 2023 computational intelligence team project. The [original network and training log](archive/2023/) sit alongside a new NumPy simulator and an offline flight replay.
 
@@ -72,4 +72,4 @@ python -m unittest discover -v
 
 The original team submission used [EvolutionaryGames](https://github.com/HosseinZaredar/EvolutionaryGames), a course framework by [Hossein Zaredar](https://github.com/HosseinZaredar) and [Matin Tavakoli](https://github.com/MatinTavakoli), with thanks to [Parnian Rad](https://github.com/Parnian-Rad). The course engine, sprites and saved models are omitted.
 
-The [MIT license](LICENSE) applies to the new simulator, replay and tests by [alirezaprf](https://github.com/alirezaprf). The recovered coursework retains its original authorship. The cover was generated with OpenAI's image generation tool. The replay screenshot and fitness chart come from the simulation and archived data.
+The [MIT license](LICENSE) applies to the new simulator, replay and tests by [alirezaprf](https://github.com/alirezaprf). The recovered coursework retains its original authorship. The replay screenshot and fitness chart come from the simulation and archived data.
