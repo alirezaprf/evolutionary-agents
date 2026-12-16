@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolutionary Agents · Flight replay</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--amber:#ff834e;--ice:#90e3ee;--muted:#a2b3bf;--line:#283b46}
+body{margin:0;background:#091116;color:#eff6fc;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:32px auto}
+header,section,.controls,.key{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header,section{justify-content:space-between}
+header{margin-bottom:20px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.04em}
+h2{font-size:20px;letter-spacing:-.02em}
+small,output,.meta{font:13px/1.6 ui-monospace,Consolas,monospace;color:var(--muted)}
+small{color:var(--amber);text-transform:uppercase;letter-spacing:.13em}
+article{border:1px solid var(--line);border-radius:16px;background:#0e1a22;overflow:hidden}
+section,.controls{padding:18px 24px}
+section,.controls{border-bottom:1px solid var(--line)}
+.key{font-size:14px;gap:16px}
+.key span:before{content:'';display:inline-block;width:18px;border-top:3px solid;margin:0 7px 4px 0}
+.warm{color:var(--amber)}.cool{color:var(--ice)}
+canvas{display:block;width:100%;height:auto}
+.controls{background:#12202a;gap:14px}
+button,input{cursor:pointer;accent-color:var(--amber)}
+button{font:600 14px system-ui;color:#101920;background:var(--amber);padding:9px 16px;border:0;border-radius:7px;min-width:94px}
+input[type=range]{flex:1;min-width:80px}
+label,footer{font-size:14px;color:var(--muted)}
+footer{margin:15px 2px}
+#progress{min-width:100px;text-align:right}
+@media(max-width:600px){main{margin:14px auto}section,.controls{padding:14px;gap:10px}header{gap:4px}.meta{font-size:12px}.key,label{font-size:13px}label{width:100%}button{min-width:70px;padding:8px}#progress{min-width:auto}}
+</style>
+<main>
+<header>
+<div><small>Neuroevolution &nbsp; / &nbsp; Flight replay</small><h1>Evolutionary Agents</h1></div>
+<p class="meta" id="settings"></p>
+</header>
+<article>
+<section>
+<h2 id="score"></h2>
+<div class="key" id="legend"></div>
+</section>
+<canvas id="flight" width="2160" height="640" role="img" aria-label="Flight paths across twelve gates"></canvas>
+<div class="controls">
+<button id="play">Replay</button>
+<input id="time" type="range" min="0" aria-label="Flight step">
+<output id="progress" for="time"></output>
+<label><input id="cloud" type="checkbox" checked> Sample paths</label>
+</div>
+<section>
+<h2>Distance by generation</h2>
+<div class="key"><span class="warm">Best</span><span class="cool">Median</span></div>
+</section>
+<canvas id="chart" width="2160" height="410" role="img" aria-label="Best and median safe distances"></canvas>
+</article>
+<footer id="summary"></footer>
+</main>
+<script>
+"use strict";
+const run = __RUN_DATA__;
+const get = id => document.getElementById(id);
+const {gates, height, radius, spacing, speed, history: scores, traces} = run;
+const steps = spacing / speed, finish = gates.length * spacing;
+const champion = traces.at(-1)[0], total = champion.length - 1;
+const amber = "#ff834e", ice = "#90e3ee";
+const x = step => 28 + 1024 * step * speed / finish;
+const y = value => value * 320 / height;
+get("settings").textContent = "Seed " + run.seed + "   ·   " + run.population + " agents   ·   " + run.mutation * 100 + "% mutation";
+get("legend").innerHTML = (traces.length > 1 ? '<span class="cool">Gen 1 best</span>' : '') +
+  '<span class="warm">Gen ' + scores.length + ' best</span>';
+const slider = get("time"), play = get("play");
+slider.max = slider.value = total;
+function context(id) {
+  const c = get(id).getContext("2d");
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.clearRect(0, 0, c.canvas.width/2, c.canvas.height/2);
+  return c;
+}
+function line(c, points, color, width) {
+  c.beginPath();
+  points.forEach(([a,b]) => c.lineTo(a,b));
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.stroke();
+}
+function draw(step) {
+  slider.value = step;
+  get("score").textContent = Math.floor(step / steps) + " of " + gates.length + " gates cleared";
+  get("progress").textContent = step * speed + " / " + finish;
+  const c = context("flight");
+  for (let k=0;k<1080;k+=40) line(c, [[k,0],[k,320]], "#15242c", 1);
+  for (let k=0;k<320;k+=40) line(c, [[0,k],[1080,k]], "#15242c", 1);
+  gates.forEach((mid, i) => {
+    const left = x((i+1)*steps)-9;
+    const top = y(mid-radius), bottom = y(mid+radius);
+    const shade = c.createLinearGradient(left,0,left+18,0);
+    shade.addColorStop(0,"#405667");
+    shade.addColorStop(1,"#243746");
+    c.fillStyle = shade;
+    c.fillRect(left,0,18,top);
+    c.fillRect(left,bottom,18,320-bottom);
+    c.fillStyle = step >= (i+1)*steps ? amber : "#738e9b";
+    c.fillRect(left,top-2,18,2);
+    c.fillRect(left,bottom,18,2);
+  });
+  function trail(path, color, primary) {
+    const end = Math.min(step, path.length-1);
+    line(c, path.slice(0,end+1).map((v,i)=>[x(i),y(v)]),color,primary?3:1.25);
+    c.save();
+    c.translate(x(end),y(path[end]));
+    c.fillStyle = color;
+    if (primary && step <= end) {
+      c.rotate(Math.atan2(y(path[end]-path[Math.max(0,end-3)]),x(3)-x(0)));
+      c.beginPath();
+      c.moveTo(12,0); c.lineTo(-11,-8); c.lineTo(-6,0); c.lineTo(-11,8);
+      c.fill();
+    } else {
+      c.beginPath(); c.arc(0,0,primary?5:2,0,Math.PI*2); c.fill();
+    }
+    c.restore();
+  }
+  if (get("cloud").checked) {
+    traces.forEach(group => group.slice(1).forEach(path=>trail(path,"#9fced950",false)));
+  }
+  if (traces.length>1) trail(traces[0][0],ice,true);
+  trail(champion,amber,true);
+}
+function chart() {
+  const width = Math.min(1080,Math.max(330,get("chart").clientWidth));
+  get("chart").width = width * 2;
+  const c = context("chart");
+  c.font = "13px monospace";
+  const cx = i => 52 + (width-76)*i/Math.max(1,scores.length-1);
+  const cy = d => 160 - 136*d/finish;
+  c.fillStyle = "#a2b3bf";
+  c.textAlign = "right";
+  for (const distance of [0,finish/2,finish]) {
+    const h = cy(distance);
+    c.fillText(distance,43,h+5);
+    line(c,[[52,h],[width-24,h]],"#304552",1);
+  }
+  c.textAlign = "center";
+  scores.forEach((s,i)=>{
+    if (i === 0 || i === scores.length-1 ||
+        (i % Math.ceil(scores.length/5) === 0 && cx(scores.length-1)-cx(i)>36))
+      c.fillText(i+1,cx(i),188);
+  });
+  [ice,amber].forEach((color,j)=>{
+    const points = scores.map((s,i)=>[cx(i),cy(s[1-j])]);
+    line(c,points,color,j?2.5:5);
+    c.fillStyle = color;
+    for (const [a,b] of points) {
+      c.beginPath(); c.arc(a,b,j?3:4,0,Math.PI*2); c.fill();
+    }
+  });
+  get("summary").textContent = "Best distance: " + scores[0][0] + " → " + scores.at(-1)[0] +
+    ". Median: " + scores[0][1] + " → " + scores.at(-1)[1] +
+    ". All generations trained on this same course. Faint lines show up to 23 other agents per displayed generation.";
+}
+let frame = null;
+function pause() {
+  cancelAnimationFrame(frame);
+  frame = null;
+  play.textContent = +slider.value === total ? "Replay" : "Play";
+}
+play.onclick = () => {
+  if (frame !== null) return pause();
+  const start = +slider.value === total ? 0 : +slider.value;
+  const now = performance.now();
+  function tick(t) {
+    const step = Math.min(total, start + Math.max(0,Math.floor((t-now)*0.09)));
+    draw(step);
+    if (step === total) pause();
+    else frame = requestAnimationFrame(tick);
+  }
+  play.textContent = "Pause";
+  frame = requestAnimationFrame(tick);
+};
+slider.oninput = () => { pause(); draw(+slider.value); };
+get("cloud").onchange = () => draw(+slider.value);
+draw(total);
+chart();
+window.addEventListener("resize",chart);
+</script>
+</html>
